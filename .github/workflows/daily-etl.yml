@@ -1,0 +1,33 @@
+name: Daily Weather ETL
+
+on:
+  schedule:
+    - cron: '30 0 * * *'   # Runs daily at 06:00 IST (00:30 UTC)
+  workflow_dispatch:        # Adds a manual "Run workflow" button for testing
+
+permissions:
+  contents: read
+
+jobs:
+  run-etl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run ETL pipeline
+        run: python etl.py
+
+      - name: Verify idempotency & row count
+        run: |
+          python etl.py
+          python -c "import sqlite3; c=sqlite3.connect('weather.db'); rows=c.execute('select * from daily_weather').fetchall(); print('Final row count after 2nd run:', len(rows)); assert len(rows) == 14, f'Expected 14 rows, got {len(rows)}'"
